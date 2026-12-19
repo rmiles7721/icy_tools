@@ -1748,6 +1748,9 @@ impl AnsiParser {
                             sink.operating_system_command(OperatingSystemCommand::Hyperlink { params, uri });
                         }
                     }
+                    800 => {
+                        sink.operating_system_command(OperatingSystemCommand::TapPlus(pt_bytes.to_vec()));
+                    }
                     10 | 11 if pt_bytes == b"?" => {
                         sink.request(TerminalRequest::OscColorReport { foreground: ps == 10 });
                     }
@@ -2100,6 +2103,11 @@ impl AnsiParser {
                 let n = self.params.first().copied().unwrap_or(1);
                 sink.emit(TerminalCommand::CsiCursorLineTabulationForward(n));
             }
+            b'I' => {
+                // CHT - Cursor Forward Tabulation: the Pn-th next tab stop
+                let n = self.params.first().copied().unwrap_or(1).max(1);
+                sink.emit(TerminalCommand::CsiCursorLineTabulationForward(n));
+            }
             b'Z' => {
                 let n = self.params.first().copied().unwrap_or(1);
                 sink.emit(TerminalCommand::CsiCursorBackwardTabulation(n));
@@ -2108,6 +2116,7 @@ impl AnsiParser {
                 1 => match self.params[0] {
                     14 => sink.request(TerminalRequest::TextAreaPixelSizeReport),
                     16 => sink.request(TerminalRequest::CellPixelSizeReport),
+                    18 => sink.request(TerminalRequest::TextAreaSizeReport),
                     _ => {}
                 },
                 3 => {

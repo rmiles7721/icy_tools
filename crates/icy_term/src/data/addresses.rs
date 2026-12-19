@@ -534,7 +534,7 @@ impl Address {
     }
 
     fn cache_root() -> Option<PathBuf> {
-        directories::ProjectDirs::from("com", "GitHub", "icy_term").map(|dirs| dirs.config_dir().join("cache"))
+        crate::data::paths::bbs_cache_dir()
     }
 
     pub fn set_dialing_directory_file(path: PathBuf) {
@@ -595,12 +595,13 @@ impl Address {
             return Some(path.clone());
         }
         #[cfg(not(target_arch = "wasm32"))]
-        if let Some(proj_dirs) = directories::ProjectDirs::from("com", "GitHub", "icy_term") {
-            if !proj_dirs.config_dir().exists() && fs::create_dir_all(proj_dirs.config_dir()).is_err() {
-                log::error!("Can't create configuration directory {}", proj_dirs.config_dir().display());
-                return None;
+        if let Some(dialing_directory) = crate::data::paths::phonebook_file() {
+            if let Some(dir) = dialing_directory.parent() {
+                if !dir.exists() && fs::create_dir_all(dir).is_err() {
+                    log::error!("Can't create configuration directory {}", dir.display());
+                    return None;
+                }
             }
-            let dialing_directory = proj_dirs.config_dir().join("phonebook.toml");
             if !dialing_directory.exists() {
                 if let Err(err) = fs::write(&dialing_directory, TEMPLATE) {
                     log::error!("Can't create dialing_directory {} : {err}", dialing_directory.display());

@@ -1447,6 +1447,8 @@ impl CommandSink for ScreenSink<'_> {
                 }
                 self.screen.mark_dirty();
             }
+            // TAP+ audio is played by the terminal, not drawn
+            OperatingSystemCommand::TapPlus(_) => {}
             OperatingSystemCommand::Hyperlink { params, uri } => {
                 if let (Ok(_params_str), Ok(uri_str)) = (std::str::from_utf8(&params), std::str::from_utf8(&uri)) {
                     if uri_str.is_empty() {

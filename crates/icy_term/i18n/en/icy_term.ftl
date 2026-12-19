@@ -78,6 +78,11 @@ settings-paths-open = Open
 settings-paths-editable-header = User Paths
 settings-paths-download-dir = Downloads
 settings-paths-capture-path = Capture path
+settings-paths-paths-file = Folder settings file
+settings-paths-folders-header = Folders
+settings-paths-folders-note = Leave empty for the default (AppData). Saved to paths.toml; takes effect after IcyTerm restarts. A new config folder gets a copy of your current options and phonebook.
+settings-paths-cache-dir = Cache folder
+settings-paths-log-dir = Log folder
 
 settings-modem-device = Device
 settings-modem-baud_rate = Baudrate

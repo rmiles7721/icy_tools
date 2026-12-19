@@ -75,6 +75,21 @@ struct Args {
 
     #[arg(long, value_name = "FILE", help = "Play a captured file into the terminal after startup")]
     play: Option<PathBuf>,
+
+    #[arg(long, value_name = "DIR", help = "Folder for options.toml, phonebook.toml and the BBS cache")]
+    config_dir: Option<PathBuf>,
+
+    #[arg(long, value_name = "DIR", help = "Folder for cached files")]
+    cache_dir: Option<PathBuf>,
+
+    #[arg(long, value_name = "DIR", help = "Folder for log files")]
+    log_dir: Option<PathBuf>,
+
+    #[arg(long, value_name = "ADDRESS", help = "MCP listen address (default 127.0.0.1; 0.0.0.0 needs --mcp-token)")]
+    mcp_host: Option<String>,
+
+    #[arg(long, value_name = "TOKEN", help = "MCP password (Authorization: Bearer <token>)")]
+    mcp_token: Option<String>,
 }
 
 pub type McpHandler = Option<tokio::sync::mpsc::UnboundedReceiver<mcp::McpCommand>>;
@@ -84,6 +99,8 @@ pub static MCP_PORT: AtomicU16 = AtomicU16::new(0);
 fn main() {
     let args = Args::parse_i18n_or_exit();
 
+    crate::mcp::set_mcp_listen(args.mcp_host.clone(), args.mcp_token.clone());
+    crate::data::paths::set_command_line(args.config_dir.clone(), args.cache_dir.clone(), args.log_dir.clone());
     if let Some(path) = args.config.clone() {
         Options::set_options_file(path);
     }

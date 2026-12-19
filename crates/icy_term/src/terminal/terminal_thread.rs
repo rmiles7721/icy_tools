@@ -594,6 +594,10 @@ pub struct TerminalThread {
     pixel_buffers: [Option<PixelBuffer>; PIXEL_BUFFERS],
     /// Mask loaded by `SyncTERM:C;LoadPBMBlob`, applied by image APCs carrying `MBUF`.
     mask_buffer: Option<icy_engine::ImageMask>,
+    /// TAP (bbs-common terminal audio protocol) clips, played through the SyncTERM mixer.
+    tap: super::tap::TapState,
+    /// TAP+ (TERMinator's OSC 800) audio.
+    tapplus: super::tapplus::TapPlusState,
 }
 
 impl TerminalThread {
@@ -640,6 +644,8 @@ impl TerminalThread {
             audio_notify_generation: [None; audio_apc::CHANNELS],
             pixel_buffers: std::array::from_fn(|_| None),
             mask_buffer: None,
+            tap: super::tap::TapState::default(),
+            tapplus: super::tapplus::TapPlusState::default(),
         }
     }
 
@@ -1599,6 +1605,11 @@ impl TerminalThread {
     /// Returns true if command was handled
     async fn try_process_async_command(&mut self, cmd: &QueuedCommand) -> bool {
         match cmd {
+            QueuedCommand::OperatingSystemCommand(icy_parser_core::OperatingSystemCommand::TapPlus(data)) => {
+                let commands = self.tapplus.handle(data, self.cache_directory.as_deref());
+                self.send_audio_commands(commands);
+                true
+            }
             QueuedCommand::Aps(data) => {
                 if self.process_audio_apc(data).await {
                     return true;
@@ -1874,6 +1885,16 @@ impl TerminalThread {
     /// Handles the `SyncTERM:A;` audio family and the `SyncTERM:Q;libsndfile*`
     /// capability probes. Returns true when the APC was an audio command.
     async fn process_audio_apc(&mut self, data: &[u8]) -> bool {
+        if super::tap::is_tap(data) {
+            let action = self.tap.handle(data, true);
+            if let Some(reply) = action.reply {
+                if let Some(conn) = &mut self.connection {
+                    let _ = conn.send(reply.as_bytes()).await;
+                }
+            }
+            self.send_audio_commands(action.commands);
+            return true;
+        }
         let Ok(payload) = std::str::from_utf8(data) else {
             return false;
         };
@@ -1909,8 +1930,19 @@ impl TerminalThread {
         true
     }
 
+    fn send_audio_commands(&mut self, commands: Vec<AudioApcCommand>) {
+        for command in commands {
+            if let AudioApcCommand::Queue { channel, .. } = &command {
+                self.audio_queue_generation[*channel as usize] = audio_apc::status().completion_generation(*channel);
+            }
+            self.send_event(TerminalEvent::AudioApc(command, self.cache_directory.clone()));
+        }
+    }
+
     /// Emits `CSI = 7 ; <ch> ; 0 n` once for each armed channel that has drained.
     async fn poll_audio_notifications(&mut self) {
+        let waiting = self.tapplus.poll(self.cache_directory.as_deref());
+        self.send_audio_commands(waiting);
         let status = audio_apc::status();
         for channel in 0..audio_apc::CHANNELS {
             let Some(generation) = self.audio_notify_generation[channel] else {
@@ -2426,6 +2458,10 @@ impl TerminalThread {
                 let screen = self.edit_screen.lock();
                 let font = screen.font_dimensions();
                 Some(format!("\x1B[4;{};{}t", screen.height() * font.height, screen.width() * font.width).into_bytes())
+            }
+            TerminalRequest::TextAreaSizeReport => {
+                let screen = self.edit_screen.lock();
+                Some(format!("\x1B[8;{};{}t", screen.height(), screen.width()).into_bytes())
             }
             TerminalRequest::CellPixelSizeReport => {
                 let screen = self.edit_screen.lock();

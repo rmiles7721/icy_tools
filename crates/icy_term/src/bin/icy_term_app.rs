@@ -66,6 +66,12 @@ struct Args {
     utf8: bool,
     #[arg(long)]
     mcp_port: Option<u16>,
+    /// Address the MCP server listens on (default 127.0.0.1 = this PC only; 0.0.0.0 = the LAN, needs --mcp-token).
+    #[arg(long, value_name = "ADDRESS")]
+    mcp_host: Option<String>,
+    /// Password clients must send (Authorization: Bearer <token>). Also ICY_TERM_MCP_TOKEN.
+    #[arg(long, value_name = "TOKEN")]
+    mcp_token: Option<String>,
     #[arg(short, long)]
     run: Option<PathBuf>,
     #[arg(long)]
@@ -74,6 +80,15 @@ struct Args {
     config: Option<PathBuf>,
     #[arg(long)]
     phonebook: Option<PathBuf>,
+    /// Folder for options.toml, phonebook.toml and the BBS cache (default: AppData). Also: paths.toml next to the exe.
+    #[arg(long, value_name = "DIR")]
+    config_dir: Option<PathBuf>,
+    /// Folder for cached BBS files and web directories.
+    #[arg(long, value_name = "DIR")]
+    cache_dir: Option<PathBuf>,
+    /// Folder for icy_term log files.
+    #[arg(long, value_name = "DIR")]
+    log_dir: Option<PathBuf>,
 }
 
 struct TerminalApp {
@@ -1915,6 +1930,13 @@ impl TerminalApp {
 }
 
 impl eframe::App for TerminalApp {
+    /// Runs even while the window is minimized or hidden, so MCP requests (and the data
+    /// they wait for) are still handled when nobody is looking at IcyTerm.
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.receive_mcp(ctx);
+        self.receive_events(ctx);
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.show(ui);
     }
@@ -1992,6 +2014,8 @@ fn main() -> anyhow::Result<()> {
             true
         }
     });
+    icy_term::mcp::set_mcp_listen(args.mcp_host.clone(), args.mcp_token.clone());
+    icy_term::data::paths::set_command_line(args.config_dir.clone(), args.cache_dir.clone(), args.log_dir.clone());
     if let Some(path) = args.config {
         icy_term::Options::set_options_file(path);
     }
@@ -2034,7 +2058,7 @@ fn main() -> anyhow::Result<()> {
                 .callback_resources
                 .insert(TerminalShaderRenderer::new(&render_state.device, render_state.target_format));
             let mut app = TerminalApp::new(screen, name);
-            app.cache_root = directories::ProjectDirs::from("com", "GitHub", "icy_term").map(|directories| directories.config_dir().join("cache"));
+            app.cache_root = icy_term::data::paths::bbs_cache_dir();
             match icy_term::Options::load_options() {
                 Ok(options) => {
                     app.settings = options.monitor_settings.clone();

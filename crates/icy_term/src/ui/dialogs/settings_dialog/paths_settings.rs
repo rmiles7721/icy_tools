@@ -17,13 +17,11 @@ pub fn paths_settings_content_generic<'a, M: Clone + 'static>(
     capture_path: String,
     on_message: impl Fn(SettingsDialogMessage) -> M + Clone + 'static,
 ) -> Element<'a, M> {
-    let config_dir = directories::ProjectDirs::from("com", "GitHub", "icy_term").map_or_else(|| "N/A".to_string(), |p| p.config_dir().display().to_string());
+    let config_dir = crate::data::paths::config_dir().map_or_else(|| "N/A".to_string(), |p| p.display().to_string());
 
-    let config_file = directories::ProjectDirs::from("com", "GitHub", "icy_term")
-        .map_or_else(|| "N/A".to_string(), |p| p.config_dir().join("options.toml").display().to_string());
+    let config_file = Options::options_file().map_or_else(|| "N/A".to_string(), |p| p.display().to_string());
 
-    let phonebook_file = directories::ProjectDirs::from("com", "GitHub", "icy_term")
-        .map_or_else(|| "N/A".to_string(), |p| p.config_dir().join("phonebook.toml").display().to_string());
+    let phonebook_file = crate::Address::get_dialing_directory_file().map_or_else(|| "N/A".to_string(), |p| p.display().to_string());
 
     let log_file = Options::get_log_file().map_or_else(|| "N/A".to_string(), |p| p.display().to_string());
 

@@ -62,6 +62,7 @@ impl QueuedCommand {
                     | QueuedCommand::TerminalRequest(_)
                     | QueuedCommand::ResizeTerminal(_, _)
                     | QueuedCommand::Aps(_)
+                    | QueuedCommand::OperatingSystemCommand(OperatingSystemCommand::TapPlus(_))
             )
     }
 

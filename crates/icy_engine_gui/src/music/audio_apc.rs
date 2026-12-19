@@ -144,6 +144,11 @@ pub enum AudioApcCommand {
     Update {
         channel: u8,
     },
+    /// Pause or resume a channel where it is (not a SyncTERM verb: used by TAP+ audio).
+    Pause {
+        channel: u8,
+        paused: bool,
+    },
 }
 
 /// A parsed `SyncTERM:Q;` capability query.
@@ -1119,6 +1124,15 @@ impl AudioApcState {
                 self.volumes[channel as usize].set(db_to_gain(left_db), db_to_gain(right_db));
             }
             AudioApcCommand::Update { .. } => {}
+            AudioApcCommand::Pause { channel, paused } => {
+                if let Some(Some(player)) = self.players.get(channel as usize) {
+                    if paused {
+                        player.pause();
+                    } else {
+                        player.play();
+                    }
+                }
+            }
         }
     }
 }

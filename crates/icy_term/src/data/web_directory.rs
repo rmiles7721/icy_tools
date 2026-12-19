@@ -5,7 +5,7 @@ use super::{Address, AddressBook, WebDirectorySource};
 const MAX_DIRECTORY_BYTES: u64 = 2 * 1024 * 1024;
 
 fn cache_directory() -> Option<PathBuf> {
-    let directory = directories::ProjectDirs::from("com", "GitHub", "icy_term")?.cache_dir().join("web_directories");
+    let directory = crate::data::paths::cache_dir()?.join("web_directories");
     fs::create_dir_all(&directory).ok()?;
     Some(directory)
 }

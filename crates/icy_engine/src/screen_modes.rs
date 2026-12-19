@@ -39,7 +39,7 @@ impl ScreenMode {
         match self {
             ScreenMode::Vga(w, h) => {
                 // Treat any VGA size not in the predefined set as custom.
-                let predefined = [(80, 25), (80, 50), (132, 37), (132, 52)];
+                let predefined = [(80, 25), (80, 50), (132, 37), (132, 52), (40, 25), (40, 45)];
                 !predefined.contains(&(w, h))
             }
             _ => false,
@@ -164,7 +164,10 @@ lazy_static::lazy_static! {
         ScreenMode::Vga(80, 50),
         ScreenMode::Vga(132, 37),
         ScreenMode::Vga(132, 52),
-        ScreenMode::Vga(40, 25), // Custom VGA
+        // 40 columns: 40x25 (classic) and 40x45 (what Shadowscope's 40-column screens
+        // are made for - tall enough to stay above a phone keyboard in BBSTerm)
+        ScreenMode::Vga(40, 25),
+        ScreenMode::Vga(40, 45),
     ];
 
     pub static ref ATARI_MODES: Vec<ScreenMode> = vec![

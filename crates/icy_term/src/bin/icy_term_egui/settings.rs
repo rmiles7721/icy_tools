@@ -29,6 +29,9 @@ pub struct Settings {
     pub closed: bool,
     commands: std::collections::HashMap<egui::Id, String>,
     invalid_commands: std::collections::HashSet<egui::Id>,
+    /// config / cache / log folder as written in paths.toml ("" = default); saved to paths.toml.
+    folders: [String; 3],
+    folders_baseline: [String; 3],
     #[cfg(test)]
     pub bounds: Option<egui::Rect>,
 }
@@ -59,6 +62,8 @@ impl Settings {
             closed: false,
             commands: Default::default(),
             invalid_commands: Default::default(),
+            folders: current_folders(),
+            folders_baseline: current_folders(),
             #[cfg(test)]
             bounds: None,
         })
@@ -107,6 +112,11 @@ impl Settings {
         })();
         result.map_err(|error| error.to_string())?;
         self.baseline = Some(encoded.into_bytes());
+        if self.folders != self.folders_baseline {
+            let [config, cache, log] = &self.folders;
+            icy_term::data::paths::save_folders(Some(config), Some(cache), Some(log)).map_err(|error| format!("Folders: {error}"))?;
+            self.folders_baseline = self.folders.clone();
+        }
         self.closed = true;
         Ok(self.draft.clone())
     }
@@ -134,6 +144,7 @@ impl Settings {
             Page::Paths => {
                 self.draft.download_path = defaults.download_path;
                 self.draft.capture_path = defaults.capture_path;
+                self.folders = Default::default();
             }
             Page::Login => self.draft.iemsi = defaults.iemsi,
             Page::Serial => self.draft.serial = defaults.serial,
@@ -271,23 +282,22 @@ impl Settings {
             }
             Page::Paths => {
                 group(ui, &tr!("settings-paths-header"), |ui| {
-                    let config = directories::ProjectDirs::from("com", "GitHub", "icy_term");
-                    let directory = config.as_ref().map(|dirs| dirs.config_dir().to_path_buf());
+                    let directory = icy_term::data::paths::config_dir();
                     location_row(ui, &tr!("settings-paths-config-dir"), directory.as_deref(), directory.as_deref());
-                    location_row(
-                        ui,
-                        &tr!("settings-paths-config-file"),
-                        directory.as_ref().map(|dir| dir.join("options.toml")).as_deref(),
-                        None,
-                    );
-                    location_row(
-                        ui,
-                        &tr!("settings-paths-phonebook"),
-                        directory.as_ref().map(|dir| dir.join("phonebook.toml")).as_deref(),
-                        None,
-                    );
+                    let options_file = Options::options_file();
+                    location_row(ui, &tr!("settings-paths-config-file"), options_file.as_deref(), None);
+                    let phonebook = icy_term::Address::get_dialing_directory_file();
+                    location_row(ui, &tr!("settings-paths-phonebook"), phonebook.as_deref(), None);
                     let log = Options::get_log_file();
                     location_row(ui, &tr!("settings-paths-log-file"), log.as_deref(), log.as_deref());
+                    let paths_file = icy_term::data::paths::paths_file_in_use();
+                    location_row(ui, &tr!("settings-paths-paths-file"), paths_file.as_deref(), None);
+                });
+                group(ui, &tr!("settings-paths-folders-header"), |ui| {
+                    ui.label(tr!("settings-paths-folders-note"));
+                    path_field(ui, &tr!("settings-paths-config-dir"), &mut self.folders[0]);
+                    path_field(ui, &tr!("settings-paths-cache-dir"), &mut self.folders[1]);
+                    path_field(ui, &tr!("settings-paths-log-dir"), &mut self.folders[2]);
                 });
                 group(ui, &tr!("settings-paths-editable-header"), |ui| {
                     path_field(ui, &tr!("settings-paths-download-dir"), &mut options.download_path);
@@ -565,6 +575,18 @@ fn command_field(
             invalid.insert(id);
         }
     }
+}
+
+/// The folder settings as written in the paths.toml in use ("" = default).
+fn current_folders() -> [String; 3] {
+    let file = icy_term::data::paths::paths_file_in_use()
+        .and_then(|path| icy_term::data::paths::read_paths_file(&path))
+        .unwrap_or_default();
+    [
+        file.config_dir.unwrap_or_default(),
+        file.cache_dir.unwrap_or_default(),
+        file.log_dir.unwrap_or_default(),
+    ]
 }
 
 /// Read-only location with an optional button that reveals it in the file manager.

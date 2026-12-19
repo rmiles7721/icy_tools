@@ -184,8 +184,8 @@ impl SettingsDialogState {
                 StateResult::None
             }
             SettingsDialogMessage::OpenSettingsFolder => {
-                if let Some(proj_dirs) = directories::ProjectDirs::from("com", "GitHub", "icy_term") {
-                    if let Err(err) = open::that(proj_dirs.config_dir()) {
+                if let Some(config_dir) = crate::data::paths::config_dir() {
+                    if let Err(err) = open::that(config_dir) {
                         log::error!("Failed to open settings folder: {err}");
                     }
                 }

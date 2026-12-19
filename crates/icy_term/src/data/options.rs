@@ -209,16 +209,13 @@ impl Options {
     }
 
     pub fn options_file() -> Option<PathBuf> {
-        OPTIONS_FILE_OVERRIDE
-            .get()
-            .cloned()
-            .or_else(|| directories::ProjectDirs::from("com", "GitHub", "icy_term").map(|dirs| dirs.config_dir().join("options.toml")))
+        OPTIONS_FILE_OVERRIDE.get().cloned().or_else(crate::data::paths::options_file)
     }
 
     /// Returns the log directory path (for `flexi_logger` configuration).
     #[must_use]
     pub fn get_log_dir() -> Option<PathBuf> {
-        directories::ProjectDirs::from("com", "GitHub", "icy_term").map(|proj_dirs| proj_dirs.config_dir().to_path_buf())
+        crate::data::paths::log_dir()
     }
 
     /// Returns the path to the current log file.

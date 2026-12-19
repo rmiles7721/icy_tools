@@ -34,7 +34,7 @@ impl Bridge {
                 }
             };
             runtime.block_on(async {
-                let listener = match tokio::net::TcpListener::bind(("127.0.0.1", port)).await {
+                let listener = match icy_term::mcp::bind_mcp_listener(port).await {
                     Ok(listener) => listener,
                     Err(error) => {
                         let _ = outgoing.send(Incoming::Error(error.to_string()));
@@ -97,7 +97,7 @@ impl TerminalApp {
         let incoming: Vec<_> = self.mcp.as_ref().map(|bridge| bridge.incoming.try_iter().collect()).unwrap_or_default();
         for incoming in incoming {
             match incoming {
-                Incoming::Ready(port) => log::info!("MCP ready on 127.0.0.1:{port}"),
+                Incoming::Ready(port) => log::info!("MCP ready on {}:{port}", icy_term::mcp::mcp_listen().host),
                 Incoming::Error(error) => self.error = Some(format!("MCP: {error}")),
                 Incoming::Command(command) => self.handle_mcp(command, context),
             }

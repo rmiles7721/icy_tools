@@ -1,3 +1,5 @@
+pub mod paths;
+
 pub mod options;
 pub use options::*;
 

@@ -619,6 +619,9 @@ pub enum OperatingSystemCommand {
     ResetPaletteColors(Vec<u8>),
     /// OSC 8 - Hyperlink: ESC]8;{params};{uri}BEL
     Hyperlink { params: Vec<u8>, uri: Vec<u8> },
+    /// OSC 800 - TAP+ (TERMinator's BBS multimedia protocol): ESC]800;{command};{params}ESC\
+    /// The payload is everything after `800;`.
+    TapPlus(Vec<u8>),
 }
 
 #[repr(u8)]
@@ -1103,6 +1106,9 @@ pub enum TerminalRequest {
 
     /// XTerm window operation 16: report character-cell pixel size.
     CellPixelSizeReport,
+
+    /// XTerm window operation 18: report the text area size in characters (CSI 8 ; rows ; cols t).
+    TextAreaSizeReport,
 
     /// XTSRGA graphics canvas size request: CSI ? 2 ; 1 S
     GraphicsSizeReport,

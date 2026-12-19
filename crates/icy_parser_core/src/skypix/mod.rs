@@ -1,10 +1,10 @@
 use crate::{
-    flush_input, Blink, Color, CommandParser, CommandSink, Direction, EraseInDisplayMode, EraseInLineMode, Intensity, SgrAttribute, TerminalCommand, Wrapping,
-    BACKSPACE, BELL, CARRIAGE_RETURN, DELETE, FORM_FEED, LINE_FEED, TAB, VERTICAL_TAB,
+    BACKSPACE, BELL, Blink, CARRIAGE_RETURN, Color, CommandParser, CommandSink, DELETE, Direction, EraseInDisplayMode, EraseInLineMode, FORM_FEED, Intensity,
+    LINE_FEED, SgrAttribute, TAB, TerminalCommand, VERTICAL_TAB, Wrapping, flush_input,
 };
 
 mod commands;
-pub use commands::{command_numbers, CrcTransferMode, DisplayMode, FillMode, SkypixCommand};
+pub use commands::{CrcTransferMode, DisplayMode, FillMode, SkypixCommand, command_numbers};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum State {
