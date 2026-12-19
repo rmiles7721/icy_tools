@@ -43,6 +43,7 @@ icy_ui = { workspace = true, optional = true, features = ["tokio", "svg", "image
 
 clap-i18n-richformatter = { workspace = true }
 image = { workspace = true }
+flate2 = { workspace = true }
 tokio = { workspace = true }
 serde = { workspace = true }
 versions = { workspace = true }

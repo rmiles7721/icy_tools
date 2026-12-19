@@ -1,6 +1,7 @@
 pub mod com_thread;
 pub mod connect;
 pub mod emulated_modem;
+pub mod kitty;
 pub mod tap;
 pub mod tapplus;
 pub mod terminal_thread;

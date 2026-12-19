@@ -734,6 +734,13 @@ impl EditableScreen for TextScreen {
         }
     }
 
+    fn clear_sixels(&mut self) {
+        for layer in &mut self.buffer.layers {
+            layer.sixels.clear();
+        }
+        self.mark_dirty();
+    }
+
     fn add_sixel(&mut self, pos: Position, mut sixel: Sixel) {
         sixel.position = pos;
         let font_dims = self.buffer.font_dimensions();

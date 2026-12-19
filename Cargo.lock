@@ -3994,6 +3994,7 @@ dependencies = [
  "directories",
  "eframe",
  "fastrand",
+ "flate2",
  "flexi_logger",
  "getrandom 0.4.3",
  "human_bytes",

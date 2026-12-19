@@ -559,6 +559,9 @@ pub trait EditableScreen: Screen {
     // Sixel support
     fn add_sixel(&mut self, pos: Position, sixel: Sixel);
 
+    /// Removes every picture overlay (Kitty graphics `a=d,d=a`).
+    fn clear_sixels(&mut self) {}
+
     // Caret positioning
     fn set_caret_position(&mut self, pos: Position) {
         self.caret_mut().set_position(pos);

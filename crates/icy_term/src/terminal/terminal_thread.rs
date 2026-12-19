@@ -598,6 +598,8 @@ pub struct TerminalThread {
     tap: super::tap::TapState,
     /// TAP+ (TERMinator's OSC 800) audio.
     tapplus: super::tapplus::TapPlusState,
+    /// Kitty graphics pictures.
+    kitty: super::kitty::KittyState,
 }
 
 impl TerminalThread {
@@ -646,6 +648,7 @@ impl TerminalThread {
             mask_buffer: None,
             tap: super::tap::TapState::default(),
             tapplus: super::tapplus::TapPlusState::default(),
+            kitty: super::kitty::KittyState::default(),
         }
     }
 
@@ -1610,6 +1613,10 @@ impl TerminalThread {
                 self.send_audio_commands(commands);
                 true
             }
+            QueuedCommand::Aps(data) if super::kitty::is_kitty(data) => {
+                self.process_kitty(data).await;
+                true
+            }
             QueuedCommand::Aps(data) => {
                 if self.process_audio_apc(data).await {
                     return true;
@@ -1954,6 +1961,52 @@ impl TerminalThread {
             self.audio_notify_generation[channel] = None;
             if let Some(conn) = &mut self.connection {
                 let _ = conn.send(format!("\x1b[=7;{channel};0n").as_bytes()).await;
+            }
+        }
+    }
+
+    /// Kitty graphics (APC `G`): store / show / delete pictures and answer the door.
+    async fn process_kitty(&mut self, data: &[u8]) {
+        let font = {
+            let mut screen = self.edit_screen.lock();
+            let Some(editable) = screen.as_editable() else { return };
+            editable.font_dimensions()
+        };
+        let result = self.kitty.handle(data, (font.width, font.height));
+        match result.action {
+            super::kitty::KittyAction::None => {}
+            super::kitty::KittyAction::ClearAll => {
+                if let Some(editable) = self.edit_screen.lock().as_editable() {
+                    editable.clear_sixels();
+                }
+                self.send_event(TerminalEvent::RequestRedraw);
+            }
+            super::kitty::KittyAction::Show { image, placement } => {
+                if let Some(rgba) = super::kitty::scaled_rgba(&image, &placement) {
+                    let sixel = icy_engine::Sixel::from_data((placement.width_px as i32, placement.height_px as i32), 1, 1, rgba);
+                    let mut screen = self.edit_screen.lock();
+                    if let Some(editable) = screen.as_editable() {
+                        let start = editable.caret_position();
+                        editable.add_sixel(start, sixel);
+                        if placement.move_cursor {
+                            // Kitty: the cursor ends just after the picture, on its last row
+                            let width = editable.width();
+                            let height = editable.height();
+                            let mut pos = start;
+                            pos.x = (start.x + placement.cols).min(width - 1);
+                            pos.y = (start.y + placement.rows - 1).min(height - 1);
+                            editable.set_caret_position(pos);
+                        }
+                        editable.mark_dirty();
+                    }
+                    drop(screen);
+                    self.send_event(TerminalEvent::RequestRedraw);
+                }
+            }
+        }
+        if let Some(reply) = result.reply {
+            if let Some(conn) = &mut self.connection {
+                let _ = conn.send(reply.as_bytes()).await;
             }
         }
     }
