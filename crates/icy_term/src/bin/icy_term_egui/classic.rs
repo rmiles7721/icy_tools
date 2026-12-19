@@ -237,7 +237,7 @@ struct Row {
 }
 
 fn rows(entries: &[Address]) -> Vec<Row> {
-    let mut rows: Vec<Row> = entries
+    let rows: Vec<Row> = entries
         .iter()
         .enumerate()
         .filter(|(_, entry)| !(entry.system_name.is_empty() && entry.address.is_empty()))
