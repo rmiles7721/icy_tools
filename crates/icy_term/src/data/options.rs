@@ -105,6 +105,19 @@ pub struct Options {
     #[serde(default = "default_true")]
     pub show_status_bar: bool,
 
+    /// Shadowscope: Alt+I saves the screen at once as `<bbs>-<date>-<time>.<ext>`.
+    /// Extension of the format (png, gif, ans, xb, ...).
+    #[serde(default = "default_screenshot_format")]
+    pub screenshot_format: String,
+
+    /// Folder for Alt+I screenshots; empty = the capture folder.
+    #[serde(default)]
+    pub screenshot_path: String,
+
+    /// Alt+I opens the export dialog (name, format, options) instead of saving at once.
+    #[serde(default)]
+    pub screenshot_ask: bool,
+
     #[serde(default)]
     pub default_cursor_shape: CaretShape,
 
@@ -183,6 +196,10 @@ mod duration_secs {
     }
 }
 
+fn default_screenshot_format() -> String {
+    "png".into()
+}
+
 impl Default for Options {
     fn default() -> Self {
         Self {
@@ -197,6 +214,9 @@ impl Default for Options {
             invert_mouse_wheel: false,
             classic_ui: true,
             show_status_bar: true,
+            screenshot_format: default_screenshot_format(),
+            screenshot_path: String::new(),
+            screenshot_ask: false,
             default_cursor_shape: CaretShape::default(),
             default_cursor_blinking: true,
             web_directories: Vec::new(),

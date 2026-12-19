@@ -92,3 +92,14 @@ On by default (Settings > Terminal > "Classic look"); turn it off for the normal
 
 Code: `crates/icy_term/src/bin/icy_term_egui/classic.rs` (+ hooks in `icy_term_app.rs`,
 hotkeys `app.classic_help` / `app.status_bar`, options `classic_ui` / `show_status_bar`).
+
+## Quick screenshots (Alt+I)
+
+Alt+I saves the screen at once as `<BBS name>-<YYYY-MM-DD>-<HHMMSS>.<ext>` and shows "Saved ..."
+in the corner for 3 seconds.  Settings > Paths > "Screenshots (Alt+I)": format (PNG by default;
+any export format: ANSI, XBin, GIF, ...), folder (empty = the capture folder), and "Ask for
+name and format each time" to get the old export dialog back.  The menu's Save Screen still
+opens the dialog.
+
+Alt+letter hotkeys no longer also send the letter to the BBS (Windows sends the letter as text
+right after the key; the hotkey now drops it).

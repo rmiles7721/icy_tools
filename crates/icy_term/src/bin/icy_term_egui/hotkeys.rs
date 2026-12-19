@@ -200,7 +200,13 @@ fn consume(context: &egui::Context, command: &CommandDef) -> bool {
     }
     context.input_mut(|input| {
         let mut hit = false;
+        // Shadowscope: on Windows Alt+letter also produces the letter as text right after
+        // the key; drop that too, or the hotkey runs AND the letter goes to the BBS.
+        let mut drop_text = false;
         input.events.retain(|event| {
+            if let egui::Event::Key { .. } = event {
+                drop_text = false;
+            }
             let matched = matches!(event, egui::Event::Key { key, modifiers, pressed: true, .. }
             if wanted.iter().any(|(wanted_key, wanted_modifiers)| {
                 *key == *wanted_key
@@ -209,8 +215,16 @@ fn consume(context: &egui::Context, command: &CommandDef) -> bool {
                     && modifiers.ctrl == wanted_modifiers.ctrl
                     && modifiers.mac_cmd == wanted_modifiers.cmd
             }));
-            hit |= matched;
-            !matched
+            if matched {
+                hit = true;
+                drop_text = true;
+                return false;
+            }
+            if drop_text && matches!(event, egui::Event::Text(_)) {
+                drop_text = false;
+                return false;
+            }
+            true
         });
         hit
     })
@@ -357,6 +371,25 @@ mod tests {
     #[cfg(not(target_os = "macos"))]
     fn connected_terminal_keeps_control_combinations() {
         assert_eq!(poll_with(vec![press(egui::Key::H, egui::Modifiers::ALT)], true), vec![Action::Hangup]);
+        assert_eq!(poll_with(vec![press(egui::Key::Z, egui::Modifiers::ALT)], true), vec![Action::ClassicHelp]);
+        // the letter Windows sends after Alt+Z must not reach the BBS
+        let context = egui::Context::default();
+        let mut left = 0;
+        context
+            .run_ui(
+                egui::RawInput {
+                    events: vec![press(egui::Key::Z, egui::Modifiers::ALT), egui::Event::Text("z".into()), egui::Event::Text("q".into())],
+                    ..Default::default()
+                },
+                |ui| {
+                    let _ = poll(ui.ctx(), true);
+                    left = ui.input(|input| input.events.iter().filter(|event| matches!(event, egui::Event::Text(_))).count());
+                },
+            )
+            .textures_delta
+            .clear();
+        assert_eq!(left, 1);
+        assert_eq!(poll_with(vec![press(egui::Key::Y, egui::Modifiers::ALT)], true), vec![Action::StatusBar]);
         assert_eq!(poll_with(vec![press(egui::Key::F1, egui::Modifiers::NONE)], true), vec![Action::Help]);
         assert!(
             poll_with(vec![press(egui::Key::W, egui::Modifiers::CTRL)], true).is_empty(),

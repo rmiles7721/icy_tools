@@ -115,6 +115,8 @@ struct TerminalApp {
     /// The normal directory was opened from the classic one (Alt+E); go back to it after.
     classic_return: bool,
     was_online: bool,
+    /// Short message shown over the terminal (e.g. "Saved ..."), with the time it was set.
+    toast: Option<(String, std::time::Instant)>,
     connected_size: (u16, u16),
     active_profile: Option<icy_term::Address>,
     terminal_emulation: icy_net::telnet::TerminalEmulation,
@@ -178,6 +180,7 @@ impl TerminalApp {
             classic_help: Default::default(),
             classic_return: false,
             was_online: false,
+            toast: None,
             connected_size: (80, 25),
             active_profile: None,
             terminal_emulation: Default::default(),
@@ -935,6 +938,21 @@ impl TerminalApp {
                         context: ui.ctx().clone(),
                     },
                 ));
+                if let Some((text, at)) = &self.toast {
+                    if at.elapsed().as_secs_f32() < 3.0 {
+                        let galley = ui.painter().layout_no_wrap(text.clone(), egui::FontId::proportional(13.0), egui::Color32::WHITE);
+                        let padding = egui::vec2(10.0, 5.0);
+                        let rect = egui::Rect::from_min_size(
+                            egui::pos2(bounds.min.x + 12.0, bounds.max.y - galley.size().y - 2.0 * padding.y - 12.0),
+                            galley.size() + 2.0 * padding,
+                        );
+                        ui.painter().rect_filled(rect, 4.0, egui::Color32::from_black_alpha(200));
+                        ui.painter().galley(rect.min + padding, galley, egui::Color32::WHITE);
+                        ui.ctx().request_repaint_after(std::time::Duration::from_millis(250));
+                    } else {
+                        self.toast = None;
+                    }
+                }
                 if self.terminal.is_in_scrollback_mode() {
                     let font_height = self.terminal.screen.lock().font_dimensions().height.max(1) as f32;
                     let lines = ((self.terminal.max_scroll_y() - self.terminal.scroll_y()) / font_height) as i32;
@@ -1241,6 +1259,7 @@ impl TerminalApp {
                 || self.about_open
                 || self.help_open);
             if self.classic_help.open {
+                let was_open = self.classic_dir.open;
                 let entries: Vec<(String, String)> = hotkeys::help_entries()
                     .into_iter()
                     .flat_map(|group| group.entries.into_iter())
@@ -1249,6 +1268,9 @@ impl TerminalApp {
                 egui::CentralPanel::default()
                     .frame(egui::Frame::NONE)
                     .show(ui, |ui| self.classic_help.show(ui, &entries, accept));
+                if !self.classic_help.open && !was_open {
+                    self.focus_terminal = true;
+                }
             } else {
                 let entries = self.dialing_directory.phonebook.as_ref().map(|book| book.book.addresses.clone()).unwrap_or_default();
                 let online = self.connected || self.connecting;
@@ -1259,6 +1281,7 @@ impl TerminalApp {
                 match action {
                     Some(classic::DirectoryAction::Dial(entry)) => {
                         self.classic_dir.open = false;
+                        self.focus_terminal = true;
                         let options = self.dialing_directory.options.clone();
                         self.dial_entry(entry, options, context);
                     }
@@ -1771,7 +1794,13 @@ impl TerminalApp {
                     self.command(icy_term::TerminalCommand::StartCapture(path.to_string_lossy().into_owned()), context);
                 }
             }
-            Action::ExportScreen => self.save_screen(),
+            Action::ExportScreen => {
+                if self.dialing_directory.options.screenshot_ask {
+                    self.save_screen();
+                } else {
+                    self.quick_screenshot();
+                }
+            }
             Action::RunScript => {
                 if self.tools.script_running {
                     self.command(icy_term::TerminalCommand::StopScript, context);
@@ -1898,6 +1927,55 @@ impl TerminalApp {
                 Ok(settings) => self.preferences = Some(settings),
                 Err(error) => self.error = Some(error),
             }
+        }
+    }
+
+    /// Alt+I: save the screen at once as `<bbs>-<date>-<time>.<ext>` (format and folder from Settings > Paths).
+    fn quick_screenshot(&mut self) {
+        let options = &self.dialing_directory.options;
+        let Some(format) = FileFormat::from_extension(&options.screenshot_format) else {
+            self.error = Some(format!("Unknown screenshot format '{}' - pick one in Settings > Paths", options.screenshot_format));
+            return;
+        };
+        let folder = if !options.screenshot_path.trim().is_empty() {
+            PathBuf::from(options.screenshot_path.trim())
+        } else if !options.capture_path.trim().is_empty() {
+            PathBuf::from(options.capture_path.trim())
+        } else {
+            directories::UserDirs::new()
+                .and_then(|dirs| dirs.picture_dir().or(dirs.document_dir()).map(std::path::Path::to_path_buf))
+                .unwrap_or_else(|| PathBuf::from("."))
+        };
+        let bbs = self
+            .active_profile
+            .as_ref()
+            .map(|profile| profile.system_name.clone())
+            .filter(|name| !name.trim().is_empty())
+            .unwrap_or_else(|| "IcyTerm".into());
+        let bbs: String = bbs
+            .trim()
+            .chars()
+            .map(|ch| if ch.is_alphanumeric() || ch == '-' || ch == '_' || ch == '.' { ch } else { '_' })
+            .collect();
+        let stamp = chrono::Local::now().format("%Y-%m-%d-%H%M%S");
+        let mut path = folder.join(format!("{bbs}-{stamp}.{}", format.primary_extension()));
+        let mut n = 2;
+        while path.exists() {
+            path = folder.join(format!("{bbs}-{stamp}-{n}.{}", format.primary_extension()));
+            n += 1;
+        }
+        let settings = icy_engine_gui::ExportSettings {
+            ansi_level: icy_engine::AnsiCompatibilityLevel::IcyTerm,
+            ..Default::default()
+        };
+        let request = icy_engine_gui::egui::export::ExportRequest {
+            path: path.clone(),
+            format,
+            options: settings.save_options(format),
+        };
+        match request.write_screen(&mut **self.terminal.screen.lock()) {
+            Ok(()) => self.toast = Some((format!("Saved {}", path.display()), std::time::Instant::now())),
+            Err(error) => self.error = Some(format!("Screenshot failed: {error}")),
         }
     }
 
@@ -2215,6 +2293,35 @@ mod gpu_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn quick_screenshot_names_file_after_bbs_and_time() {
+        let base = std::env::temp_dir().join(format!("icy-shot-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        struct Dir(std::path::PathBuf);
+        impl Dir {
+            fn path(&self) -> &std::path::Path {
+                &self.0
+            }
+        }
+        let dir = Dir(base);
+        for ext in ["png", "ans"] {
+            let mut app = TerminalApp::new(TextScreen::default(), "shot".into());
+            app.dialing_directory.options.screenshot_path = dir.path().to_string_lossy().into_owned();
+            app.dialing_directory.options.screenshot_format = ext.into();
+            let mut profile = icy_term::Address::default();
+            profile.system_name = "Shadow scope".into();
+            app.active_profile = Some(profile);
+            app.quick_screenshot();
+            assert!(app.error.is_none(), "{:?}", app.error);
+            assert!(app.toast.is_some());
+        }
+        let names: Vec<String> = std::fs::read_dir(dir.path()).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        assert_eq!(names.len(), 2, "{names:?}");
+        assert!(names.iter().all(|name| name.starts_with("Shadow_scope-20")), "{names:?}");
+        assert!(names.iter().any(|name| name.ends_with(".png")) && names.iter().any(|name| name.ends_with(".ans")));
+    }
 
     #[test]
     fn closing_a_finished_transfer_restores_terminal_keyboard_focus() {

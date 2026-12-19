@@ -304,6 +304,21 @@ impl Settings {
                     path_field(ui, &tr!("settings-paths-download-dir"), &mut options.download_path);
                     path_field(ui, &tr!("settings-paths-capture-path"), &mut options.capture_path);
                 });
+                group(ui, &tr!("settings-screenshots-header"), |ui| {
+                    ui.label(tr!("settings-screenshots-note"));
+                    let current = icy_engine::formats::FileFormat::from_extension(&options.screenshot_format)
+                        .map(|format| format!("{} (.{})", format.name(), format.primary_extension()))
+                        .unwrap_or_else(|| options.screenshot_format.clone());
+                    combo_row(ui, &tr!("settings-screenshots-format"), current, |ui| {
+                        for format in icy_engine::formats::FileFormat::SAVEABLE_WITH_IMAGES {
+                            let ext = format.primary_extension().to_string();
+                            let label = format!("{} (.{})", format.name(), ext);
+                            ui.selectable_value(&mut options.screenshot_format, ext, label);
+                        }
+                    });
+                    path_field(ui, &tr!("settings-screenshots-folder"), &mut options.screenshot_path);
+                    check_row(ui, &tr!("settings-screenshots-ask"), &mut options.screenshot_ask);
+                });
             }
             Page::Login => {
                 group(ui, &tr!("settings-iemsi-autologin-section"), |ui| {

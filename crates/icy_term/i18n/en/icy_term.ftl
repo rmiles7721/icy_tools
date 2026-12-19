@@ -540,6 +540,11 @@ cmd-app-status_bar-action = Status Bar
 cmd-app-status_bar-desc = Show or hide the status bar
 cmd-app-status_bar-menu = Status Bar
 settings-classic-look = Classic look (full-screen terminal, text dialing directory)
+settings-screenshots-header = Screenshots (Alt+I)
+settings-screenshots-format = Format
+settings-screenshots-folder = Folder (empty = capture folder)
+settings-screenshots-ask = Ask for name and format each time
+settings-screenshots-note = Alt+I saves the screen at once as BBSname-date-time in this format.
 
 cmd-app-quit-action = Quit
 cmd-app-quit-desc = Exit the application
