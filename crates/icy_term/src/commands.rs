@@ -67,6 +67,8 @@ pub mod cmd {
         APP_SETTINGS = "app.settings",
         APP_QUIT = "app.quit",
         APP_ABOUT = "app.about",
+        APP_CLASSIC_HELP = "app.classic_help",
+        APP_STATUS_BAR = "app.status_bar",
     }
 }
 

@@ -22,6 +22,8 @@ use icy_engine::TextPane;
 mod about;
 #[path = "icy_term_egui/audio.rs"]
 mod audio;
+#[path = "icy_term_egui/classic.rs"]
+mod classic;
 #[path = "icy_term_egui/dialing_directory.rs"]
 mod dialing_directory;
 #[path = "icy_term_egui/export.rs"]
@@ -107,6 +109,12 @@ struct TerminalApp {
     pending_paste: Option<String>,
     terminal_input_id: Option<egui::Id>,
     dialing_directory: dialing_directory::DialingDirectory,
+    /// Shadowscope classic look: text-mode dialing directory and key help.
+    classic_dir: classic::ClassicDirectory,
+    classic_help: classic::ClassicHelp,
+    /// The normal directory was opened from the classic one (Alt+E); go back to it after.
+    classic_return: bool,
+    was_online: bool,
     connected_size: (u16, u16),
     active_profile: Option<icy_term::Address>,
     terminal_emulation: icy_net::telnet::TerminalEmulation,
@@ -166,6 +174,10 @@ impl TerminalApp {
             pending_paste: None,
             terminal_input_id: None,
             dialing_directory: Default::default(),
+            classic_dir: Default::default(),
+            classic_help: Default::default(),
+            classic_return: false,
+            was_online: false,
             connected_size: (80, 25),
             active_profile: None,
             terminal_emulation: Default::default(),
@@ -1011,7 +1023,8 @@ impl TerminalApp {
         if let Some(path) = context.input(|input| input.raw.dropped_files.first().map(|file| file.path().to_path_buf())) {
             self.load(path);
         }
-        if !directory_was_open {
+        let classic = self.dialing_directory.options.classic_ui;
+        if !directory_was_open && !classic {
             egui::Panel::top("toolbar")
                 .frame(
                     egui::Frame::NONE
@@ -1019,6 +1032,8 @@ impl TerminalApp {
                         .inner_margin(egui::Margin::symmetric(10, 5)),
                 )
                 .show(ui, |ui| self.toolbar(ui));
+        }
+        if !directory_was_open && (!classic || self.dialing_directory.options.show_status_bar) {
             egui::Panel::bottom("status")
                 .frame(
                     egui::Frame::NONE
@@ -1217,7 +1232,55 @@ impl TerminalApp {
                     });
                 });
         }
-        if !self.dialing_directory.open {
+        if !self.dialing_directory.open && (self.classic_help.open || self.classic_dir.open) {
+            let accept = !(self.messages.is_open()
+                || self.error.is_some()
+                || self.confirm_close
+                || self.pending_link.is_some()
+                || self.preferences.is_some()
+                || self.about_open
+                || self.help_open);
+            if self.classic_help.open {
+                let entries: Vec<(String, String)> = hotkeys::help_entries()
+                    .into_iter()
+                    .flat_map(|group| group.entries.into_iter())
+                    .map(|entry| (entry.keys, entry.action))
+                    .collect();
+                egui::CentralPanel::default()
+                    .frame(egui::Frame::NONE)
+                    .show(ui, |ui| self.classic_help.show(ui, &entries, accept));
+            } else {
+                let entries = self.dialing_directory.phonebook.as_ref().map(|book| book.book.addresses.clone()).unwrap_or_default();
+                let online = self.connected || self.connecting;
+                let mut action = None;
+                egui::CentralPanel::default()
+                    .frame(egui::Frame::NONE)
+                    .show(ui, |ui| action = self.classic_dir.show(ui, &entries, online, accept));
+                match action {
+                    Some(classic::DirectoryAction::Dial(entry)) => {
+                        self.classic_dir.open = false;
+                        let options = self.dialing_directory.options.clone();
+                        self.dial_entry(entry, options, context);
+                    }
+                    Some(classic::DirectoryAction::Edit(index)) => {
+                        self.classic_dir.open = false;
+                        self.classic_return = true;
+                        self.dialing_directory.open();
+                        if let (Some(book), Some(index)) = (&mut self.dialing_directory.phonebook, index) {
+                            book.selected = Some(index);
+                        }
+                    }
+                    Some(classic::DirectoryAction::Close) => {
+                        self.classic_dir.open = false;
+                        self.focus_terminal = true;
+                    }
+                    Some(classic::DirectoryAction::Settings) => self.open_settings(),
+                    Some(classic::DirectoryAction::Help) => self.classic_help.open = true,
+                    Some(classic::DirectoryAction::Quit) => context.send_viewport_cmd(egui::ViewportCommand::Close),
+                    None => {}
+                }
+            }
+        } else if !self.dialing_directory.open {
             egui::CentralPanel::default().frame(egui::Frame::NONE).show(ui, |ui| self.terminal_view(ui));
             self.monitor(context);
         }
@@ -1225,25 +1288,27 @@ impl TerminalApp {
         if let Some(request) = self.dialing_directory.show(ui, self.connected || self.connecting) {
             match request {
                 dialing_directory::DialRequest::Quick(entry, options) | dialing_directory::DialRequest::Entry(entry, options) => {
-                    match session::entry_connection_config(&entry, &options) {
-                        Ok(config) => {
-                            if self.connected || self.connecting {
-                                self.disconnect();
-                            }
-                            self.address = phonebook::display_address(&entry);
-                            self.utf8 = entry.terminal_type == icy_net::telnet::TerminalEmulation::Utf8Ansi;
-                            self.active_profile = Some(entry.clone());
-                            self.baud = entry.baud_emulation;
-                            self.start_connection(config, entry.system_name, context);
-                        }
-                        Err(error) => self.error = Some(error),
-                    }
+                    self.classic_return = false;
+                    self.dial_entry(entry, options, context);
                 }
             }
         }
         if directory_was_open && !self.dialing_directory.open {
             self.focus_terminal = true;
+            if std::mem::take(&mut self.classic_return) && !(self.connected || self.connecting) {
+                let index = self.dialing_directory.phonebook.as_ref().and_then(|book| book.selected);
+                self.open_classic_directory();
+                if let (Some(book), Some(index)) = (&self.dialing_directory.phonebook, index) {
+                    self.classic_dir.select_index(&book.book.addresses, index);
+                }
+            }
         }
+        // Classic look: back to the directory when a call ends, like RGTerm.
+        let online = self.connected || self.connecting;
+        if self.was_online && !online && self.dialing_directory.options.classic_ui && !self.dialing_directory.open {
+            self.open_classic_directory();
+        }
+        self.was_online = online;
         if !directory_was_open {
             let transfer_was_open = self.transfers.open;
             for command in self.transfers.show(context, &self.dialing_directory.options, self.connected) {
@@ -1613,6 +1678,8 @@ impl TerminalApp {
             || self.error.is_some()
             || self.show_monitor
             || self.dialing_directory.open
+            || self.classic_dir.open
+            || self.classic_help.open
             || self.transfers.open
             || self.preferences.is_some()
             || self.tools.blocks_input()
@@ -1636,7 +1703,23 @@ impl TerminalApp {
     fn shortcut(&mut self, action: hotkeys::Action, context: &egui::Context) {
         use hotkeys::Action;
         match action {
-            Action::DialingDirectory => self.dialing_directory.open(),
+            Action::DialingDirectory => {
+                if self.dialing_directory.options.classic_ui {
+                    self.open_classic_directory();
+                } else {
+                    self.dialing_directory.open();
+                }
+            }
+            Action::ClassicHelp => self.classic_help.open = true,
+            Action::StatusBar => {
+                let options = &mut self.dialing_directory.options;
+                options.show_status_bar = !options.show_status_bar;
+                let mut stored = icy_term::Options::load_options().unwrap_or_else(|_| options.clone());
+                stored.show_status_bar = options.show_status_bar;
+                if let Err(error) = stored.store_options() {
+                    self.error = Some(error.to_string());
+                }
+            }
             Action::Hangup => {
                 if self.connected || self.connecting {
                     self.disconnect();
@@ -1780,6 +1863,31 @@ impl TerminalApp {
                 self.error = Some(error);
             }
         }
+    }
+
+    fn dial_entry(&mut self, entry: icy_term::Address, options: icy_term::Options, context: &egui::Context) {
+        match session::entry_connection_config(&entry, &options) {
+            Ok(config) => {
+                if self.connected || self.connecting {
+                    self.disconnect();
+                }
+                self.address = phonebook::display_address(&entry);
+                self.utf8 = entry.terminal_type == icy_net::telnet::TerminalEmulation::Utf8Ansi;
+                self.active_profile = Some(entry.clone());
+                self.baud = entry.baud_emulation;
+                self.start_connection(config, entry.system_name, context);
+            }
+            Err(error) => self.error = Some(error),
+        }
+    }
+
+    /// Classic look: show the text-mode dialing directory (loads the phonebook first).
+    fn open_classic_directory(&mut self) {
+        let options = self.dialing_directory.options.clone();
+        self.dialing_directory.reload();
+        // reload() re-reads the settings file; keep this session's (status bar etc.).
+        self.dialing_directory.options.show_status_bar = options.show_status_bar;
+        self.classic_dir.open();
     }
 
     fn open_settings(&mut self) {
@@ -2082,6 +2190,9 @@ fn main() -> anyhow::Result<()> {
                 app.mcp = Some(mcp::Bridge::start(port, creation.egui_ctx.clone()));
             }
             app.utf8 = args.utf8;
+            if app.dialing_directory.options.classic_ui && target.is_none() && args.play.is_none() {
+                app.open_classic_directory();
+            }
             if let Some(address) = target {
                 app.connect_target(&address, &creation.egui_ctx);
             }

@@ -75,3 +75,20 @@ Checked against Synchronet's `src/conio/cterm.adoc` (2026-12-19) with
   movies, 3D views, MOD/S3M music.  Use RGTerm for those doors.
 * ANSI.SYS `ESC [ = 0..3 h` 40/80-column switching: CTerm uses `CSI = 1 h` / `= 2 h` for key
   reporting, so IcyTerm keeps the CTerm meaning.  `CSI 8 ; rows ; cols t` resizes instead.
+
+## Classic look (RGTerm / NetRunner / BadTerm style)
+
+On by default (Settings > Terminal > "Classic look"); turn it off for the normal IcyTerm look.
+
+- No toolbar: the terminal fills the window.  **Alt+Y** shows/hides the status bar (remembered).
+- **Alt+D** opens a text-mode dialing directory drawn in the VGA font: ICYTERM logo,
+  Name / Host / Port / Term columns, highlight bar, key bar.  It opens at start-up and again
+  when a call ends.  Keys: arrows, PgUp/PgDn, Home/End, type the start of a name to jump,
+  **Enter** connect, **Esc** close, **Alt+E** (or Insert) edit/add in the normal directory
+  (you come back to the text one after), **Alt+O / Alt+C** settings, **Alt+Z** help, **Alt+X** exit.
+  It uses the same phonebook, in phonebook order; `*` marks favourites.
+- **Alt+Z** shows every key on a text screen (any key goes back).  F1 is still the full help.
+- Settings stay the normal IcyTerm window (Alt+O).
+
+Code: `crates/icy_term/src/bin/icy_term_egui/classic.rs` (+ hooks in `icy_term_app.rs`,
+hotkeys `app.classic_help` / `app.status_bar`, options `classic_ui` / `show_status_bar`).

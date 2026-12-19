@@ -96,6 +96,15 @@ pub struct Options {
     #[serde(default)]
     pub invert_mouse_wheel: bool,
 
+    /// Shadowscope: full-screen terminal with a text-mode dialing directory and help
+    /// (like RGTerm / NetRunner / BadTerm) instead of the toolbar look.
+    #[serde(default = "default_true")]
+    pub classic_ui: bool,
+
+    /// Shadowscope: the status bar at the bottom (Alt+Y toggles it).
+    #[serde(default = "default_true")]
+    pub show_status_bar: bool,
+
     #[serde(default)]
     pub default_cursor_shape: CaretShape,
 
@@ -186,6 +195,8 @@ impl Default for Options {
             master_volume: default_master_volume(),
             audio_device: None,
             invert_mouse_wheel: false,
+            classic_ui: true,
+            show_status_bar: true,
             default_cursor_shape: CaretShape::default(),
             default_cursor_blinking: true,
             web_directories: Vec::new(),

@@ -533,6 +533,13 @@ cmd-script-run-menu = Run Script
 cmd-app-settings-action = Settings
 cmd-app-settings-desc = Open application settings
 cmd-app-settings-menu = Settings
+cmd-app-classic_help-action = Key Help
+cmd-app-classic_help-desc = Show every key on a text screen
+cmd-app-classic_help-menu = Key Help
+cmd-app-status_bar-action = Status Bar
+cmd-app-status_bar-desc = Show or hide the status bar
+cmd-app-status_bar-menu = Status Bar
+settings-classic-look = Classic look (full-screen terminal, text dialing directory)
 
 cmd-app-quit-action = Quit
 cmd-app-quit-desc = Exit the application

@@ -41,6 +41,8 @@ pub enum Action {
     CloseWindow,
     Copy,
     Paste,
+    ClassicHelp,
+    StatusBar,
 }
 
 /// Ordered most specific first so that shared prefixes cannot shadow each other.
@@ -69,6 +71,8 @@ fn bindings() -> Vec<(Action, &'static str)> {
         (Action::Quit, "app.quit"),
         (Action::About, "app.about"),
         (Action::Help, "help.show"),
+        (Action::ClassicHelp, "app.classic_help"),
+        (Action::StatusBar, "app.status_bar"),
         (Action::Fullscreen, "view.fullscreen"),
         (Action::ZoomIn, "view.zoom_in"),
         (Action::ZoomOut, "view.zoom_out"),

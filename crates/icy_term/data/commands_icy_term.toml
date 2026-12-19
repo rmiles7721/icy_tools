@@ -159,3 +159,19 @@ id = "app.about"
 hotkey = ["Alt+A"]
 hotkey_mac = ["Cmd+Shift+A"]
 category = "app"
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Classic look (Shadowscope): text-mode help screen and status bar toggle
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[[commands]]
+id = "app.classic_help"
+hotkey = ["Alt+Z"]
+hotkey_mac = ["Option+Z"]
+category = "app"
+
+[[commands]]
+id = "app.status_bar"
+hotkey = ["Alt+Y"]
+hotkey_mac = ["Option+Y"]
+category = "app"

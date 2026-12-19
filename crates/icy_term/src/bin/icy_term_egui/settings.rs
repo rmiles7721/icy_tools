@@ -237,6 +237,7 @@ impl Settings {
                         }
                     });
                     check_row(ui, &tr!("settings-terminal-invert-mouse-wheel"), &mut options.invert_mouse_wheel);
+                    check_row(ui, &tr!("settings-classic-look"), &mut options.classic_ui);
                 });
                 group(ui, &tr!("egui-cursor"), |ui| {
                     combo_row(
